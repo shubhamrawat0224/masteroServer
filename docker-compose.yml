@@ -1,0 +1,55 @@
+services:
+  api:
+    build: .
+    container_name: mastero-api
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
+      - JWT_EXPIRES_IN=1d
+      - BCRYPT_SALT_ROUNDS=10
+      - DB_HOST=mysql
+      - DB_USER=mastero
+      - DB_PASSWORD=mastero
+      - DB_NAME=mastero
+      - DB_PORT=3306
+      - NODE_ENV=production
+    volumes:
+      - app-logs:/app/logs
+    command: node src/server.js
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - mastero-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: mastero-mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-root}
+      - MYSQL_DATABASE=mastero
+      - MYSQL_USER=mastero
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-mastero}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - mastero-network
+
+volumes:
+  mysql-data:
+  app-logs:
+
+networks:
+  mastero-network:
+    driver: bridge
